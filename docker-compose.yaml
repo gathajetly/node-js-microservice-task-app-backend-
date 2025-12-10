@@ -1,0 +1,70 @@
+
+services:
+  # --- User Service ---
+  user-service:
+    build: ./user-service
+    container_name: user_service_container
+    ports:
+      - "3001:3001"
+    environment:
+      - DB_HOST=mongo
+      - PORT=3001
+    depends_on:
+      - mongo
+    restart: always
+
+  # --- Task Service ---
+  task-service:
+    build: ./task-service
+    container_name: task_service_container
+    ports:
+      - "3002:3002"
+    environment:
+      - DB_HOST=mongo
+      - PORT=3002
+      # CRITICAL: Since the app is inside the docker network, it still talks to 'rabbitmq' on port 5672!
+      # We only changed the EXTERNAL port for your Windows host.
+      - RABBIT_HOST=rabbitmq
+    depends_on:
+      - mongo
+      - rabbitmq
+    restart: always
+
+  notification-service:
+    build: ./notification-service # Path to the folder containing this new consumer code
+    container_name: notification_service_container
+    ports:
+      - "3003:3003"
+    environment:
+      - DB_HOST=mongo
+      - PORT=3003
+      # CRITICAL: Since the app is inside the docker network, it still talks to 'rabbitmq' on port 5672!
+      # We only changed the EXTERNAL port for your Windows host.
+      - RABBIT_HOST=rabbitmq
+    depends_on:
+      - mongo
+      - rabbitmq            # It needs RabbitMQ to be running first
+    restart: always
+
+
+  # --- MongoDB ---
+  mongo:
+    image: mongodb/mongodb-community-server:latest
+    container_name: mongo_db_container
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+  # --- RabbitMQ (Changed Ports) ---
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq_container
+    ports:
+      # HOST_PORT:CONTAINER_PORT
+      - "5673:5672"   # Change 5672 to 5673 for external access
+      - "15673:15672" # Change 15672 to 15673 for the dashboard
+    restart: always
+
+volumes:
+  mongo-data:
